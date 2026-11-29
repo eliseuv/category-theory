@@ -18,7 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install elan
         run: |
@@ -28,7 +28,7 @@ jobs:
 
       # doc-gen4 also documents Init, Std, Lean and Lake, which takes most of
       # the build; caching it leaves only Cat to rebuild on a typical push.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             .lake
@@ -40,7 +40,7 @@ jobs:
         working-directory: docbuild
         run: lake build Cat:docs
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: docbuild/.lake/build/doc
 
@@ -52,4 +52,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
