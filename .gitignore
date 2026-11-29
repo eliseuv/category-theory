@@ -9,6 +9,7 @@ result-*
 *.swp
 # Lake's build directory, and the dependencies it clones into it
 /.lake/
+/docbuild/.lake/
 
 # Written by `lake exe cache get` when no home directory is available
 .cache/

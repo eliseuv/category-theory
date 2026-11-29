@@ -1,0 +1,16 @@
+# A separate package so that `Cat` itself has no dependencies; doc-gen4 is only
+# needed to build the API docs.
+name = "docbuild"
+reservoir = false
+version = "0.1.0"
+packagesDir = "../.lake/packages"
+
+[[require]]
+scope = "leanprover"
+name = "doc-gen4"
+# Must match the Lean release in lean-toolchain; bump both together.
+rev = "v4.36.0"
+
+[[require]]
+name = "category-theory"
+path = "../"
