@@ -1,0 +1,55 @@
+name: API docs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      # doc-gen4 also documents Init, Std, Lean and Lake, which takes most of
+      # the build; caching it leaves only Cat to rebuild on a typical push.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .lake
+            docbuild/.lake
+          key: docs-${{ hashFiles('lean-toolchain', 'docbuild/lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: docs-${{ hashFiles('lean-toolchain', 'docbuild/lake-manifest.json') }}-
+
+      - name: Build docs
+        working-directory: docbuild
+        run: lake build Cat:docs
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docbuild/.lake/build/doc
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

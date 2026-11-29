@@ -38,4 +38,16 @@ also gets a prose write-up, published as a course on
 
 ```sh
 nix develop   # or direnv; provides elan, which installs the pinned Lean toolchain
+lake build
+```
+
+API documentation is generated with doc-gen4 from a separate package, so the
+library itself has no dependencies, and published at
+<https://eliseuv.github.io/category-theory/> on every push to `main`. To build
+it locally:
+
+```sh
+cd docbuild
+lake build Cat:docs
+python3 -m http.server -d .lake/build/doc
 ```
