@@ -41,6 +41,11 @@ nix develop   # or direnv; provides elan, which installs the pinned Lean toolcha
 lake build
 ```
 
+The notes embed the library's declarations by name rather than quoting code.
+`lake exe render_notes` renders them against the compiled library into
+`.lake/site-notes/`, failing on any name that doesn't exist; CI does the same
+on every push to `main` and publishes the result to the website.
+
 API documentation is generated with doc-gen4 from a separate package, so the
 library itself has no dependencies, and published at
 <https://eliseuv.github.io/category-theory/> on every push to `main`. To build
