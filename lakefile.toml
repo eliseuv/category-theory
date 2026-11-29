@@ -4,3 +4,8 @@ defaultTargets = ["Cat"]
 
 [[lean_lib]]
 name = "Cat"
+
+# Renders notes/ for the website against the compiled library.
+[[lean_exe]]
+name = "render_notes"
+root = "Tools.RenderNotes"
