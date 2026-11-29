@@ -1,0 +1,88 @@
+name: Notes
+
+# Renders notes/ against the library and publishes the result to the
+# `site-notes` branch, which the website consumes as a flake input; then asks
+# the website to rebuild. The branch only ever holds generated files.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: notes
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/cache@v6
+        with:
+          path: .lake
+          key: notes-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: notes-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+
+      - name: Build the library and render the notes
+        run: |
+          lake build
+          rm -rf .lake/site-notes
+          mkdir -p .lake/site-notes
+          if [ -d notes ]; then
+            lake exe render_notes \
+              --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA"
+          fi
+          printf 'Generated from %s by the Notes workflow; do not edit.\n' "$GITHUB_SHA" \
+            > .lake/site-notes/README.md
+
+      # Appends to the branch rather than force-pushing an orphan, so commits
+      # the website's flake.lock has pinned stay reachable.
+      - name: Publish to site-notes
+        id: publish
+        env:
+          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+        run: |
+          if git clone --quiet --depth 1 --branch site-notes "$REMOTE" site; then :; else
+            git init --quiet site
+            git -C site checkout --quiet --orphan site-notes
+            git -C site remote add origin "$REMOTE"
+          fi
+          find site -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r .lake/site-notes/. site/
+          cd site
+          git add -A
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "Render notes from $GITHUB_SHA"
+          git push --quiet origin site-notes
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Ask the website to rebuild
+        if: steps.publish.outputs.changed == 'true'
+        env:
+          TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::WEBSITE_DISPATCH_TOKEN is not set; the website was not notified."
+            exit 0
+          fi
+          curl -sSf -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/eliseuv/eliseuv.github.io/dispatches \
+            -d '{"event_type":"notes-updated","client_payload":{"input":"category-theory"}}'
